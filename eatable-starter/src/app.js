@@ -18,6 +18,7 @@ import {workflowGroups} from './recipe-workflow.js';
 import { recipes,ingredients,ingredientById,cuisines,getRecipe,getCuisine,ingredientMatches,resolveIngredientInput,matchRecipes,substitutionFor,normalize } from './recipes.js';
 import {requiredMissing,shoppingLinesForRecipe,canonicalIngredientId} from './kitchen.js';
 import {recipeMetrics,splitMetadata,validateSplitMetadata,totalMinutesFromFields,shoppingLinesFromSelection} from './recipe-details.js';
+import {draftStorageKey,collectDraft,applyDraft,hasUserDraftContent,saveCommunityDraft,loadCommunityDraft,removeCommunityDraft} from './community-drafts.js';
 import {cookText,clampCookingStep,readCookingProgress,writeCookingProgress,clearCookingProgress} from './cooking-mode.js';
 import {fetchKitchen,insertPantry,deletePantry,insertShopping,updateShoppingChecked,deleteShopping,moveToPantry} from './kitchen-cloud.js';
 import {reviewSection,reviewTarget,reviewCacheKey,validateReview,rText} from './reviews-ui.js';
@@ -210,13 +211,66 @@ const lines=list=>Array.isArray(list)?list.map(x=>String(x)):[];
 const photoMarkup=(r,cls='v4-photo')=>{const url=r.public_photo_path?getPublicPhotoUrl(r.public_photo_path):state.photoUrls[r.id];return url?`<img class="${cls}" src="${esc(url)}" alt="${submittedTitle(r)}" loading="lazy"/>`:`<span class="v3-dish" aria-hidden="true">🍲</span>`};
 function community(){const featured=state.publicRecipes.slice(0,18);return shell(`${pageHero('Eatable · '+tr('community'),tr('communityTitle'),ct('intro'))}<div class="container section-pad"><div class="v3-actions">${link('submit',ct('contribute'),'btn btn-primary')}${state.user?link('my-recipes',ct('my'),'btn btn-outline'):''}${state.isAdmin?link('admin',ct('admin'),'btn btn-outline')+link('admin-index',ct('indexAdmin'),'btn btn-outline'):''}</div><h2>${ct('published')}</h2>${state.communityError?`<div class="notice">${esc(state.communityError)}</div>`:''}${!state.communityLoaded&&isCloudConfigured?`<p>${ct('loading')}</p>`:featured.length?`<div class="v3-grid">${featured.map(r=>`<a class="v3-card" data-link href="${path('community/'+r.id)}">${photoMarkup(r)}<small>${esc(r.origin)} · ${r.prep_minutes} ${tr('minutes')}</small><h3>${submittedTitle(r)}</h3><p>${submittedDescription(r)}</p><strong>${tr('seeRecipe')} →</strong></a>`).join('')}</div>`:`<div class="empty"><h3>${ct('empty')}</h3></div>`}</div>`,'community')}
 function communityDetail(r){if(!r)return shell(`${pageHero('Eatable','404','Recipe unavailable')}${link('community',tr('community'),'btn btn-primary')}`,'community');return shell(`<div class="container detail-wrap"><div class="breadcrumb">${link('community',tr('community'))} / ${submittedTitle(r)}</div><div class="v3-detail">${photoMarkup(r)}<div><span class="pill">${esc(r.origin)}</span><h1>${submittedTitle(r)}</h1><p>${submittedDescription(r)}</p><p class="muted">${recipeMetrics(r).hasSplit?`${recipeMetrics(r).prepMinutes} ${tr('minutes')} ${language()==='it'?'preparazione':'prep'} · ${recipeMetrics(r).cookMinutes} ${tr('minutes')} ${language()==='it'?'cottura':'cook'} · `:`${r.prep_minutes} ${tr('minutes')} · `}${r.servings} ${tr('servings')}${recipeMetrics(r).kcalPerServing===null?'':` · ${recipeMetrics(r).kcalPerServing} kcal / ${language()==='it'?'porzione':'serving'}`}</p></div></div><div class="recipe-body"><aside class="ingredient-panel"><h2>${tr('requiredIngredients')}</h2><ul class="ingredient-list">${lines(r.ingredients).map(v=>`<li>${esc(v)}</li>`).join('')}</ul></aside><div class="instructions"><h2>${tr('steps')}</h2>${lines(r.steps).map((v,i)=>`<div class="instruction-step"><div class="number-circle">${i+1}</div><p>${esc(v)}</p></div>`).join('')}</div></div></div>`,'community')}
+// Keep drafts per user and per original submission. Never persist photos.
+let skipCommunityDraftCapture=false;
+const communityDraftKeyForForm=form=>draftStorageKey(form?.dataset.draftOwner||'',form?.dataset.editId||'');
+const draftBrowserStorage=()=>{try{return window.localStorage;}catch{return null;}};
+function saveVisibleCommunityDraft(form=document.getElementById('community-form'),showStatus=true){
+ if(!form)return null;
+ const key=communityDraftKeyForForm(form);if(!key)return null;
+ const result=saveCommunityDraft(draftBrowserStorage(),key,collectDraft(form));
+ if(showStatus){
+   const el=form.querySelector('[data-community-draft-status]');
+   if(el)el.textContent=language()==='it'
+     ?(result.persistent?'Bozza salvata in questo browser.':'Impossibile salvare nel browser; non chiudere la pagina.')
+     :(result.persistent?'Draft saved on this device.':'Browser draft storage unavailable; do not close this page.');
+ }
+ return result;
+}
+function snapshotCommunityForm(){
+ if(skipCommunityDraftCapture){skipCommunityDraftCapture=false;return null;}
+ const form=document.getElementById('community-form');if(!form)return null;
+ saveVisibleCommunityDraft(form,false);
+ const key=communityDraftKeyForForm(form);
+ const activeInput=document.activeElement;
+ const focus=(activeInput&&form.contains(activeInput)&&activeInput.name)
+   ?{name:activeInput.name,start:typeof activeInput.selectionStart==='number'?activeInput.selectionStart:null,end:typeof activeInput.selectionEnd==='number'?activeInput.selectionEnd:null}:null;
+ // A live file input can be MOVED on a same-form rerender; it cannot survive reload.
+ const photo=form.elements.namedItem('photo');
+ return {key,focus,photo:photo?.files?.length?photo:null,scrollX:window.scrollX,scrollY:window.scrollY};
+}
+function restoreCommunityForm(snapshot){
+ const form=document.getElementById('community-form');if(!form)return;
+ const key=communityDraftKeyForForm(form);
+ const saved=loadCommunityDraft(draftBrowserStorage(),key);
+ if(saved){
+   applyDraft(form,saved);
+   const status=form.querySelector('[data-community-draft-status]');
+   if(status)status.textContent=language()==='it'?'Bozza recuperata da questo browser.':'Recovered your saved draft on this device.';
+ }
+ if(!snapshot||snapshot.key!==key)return;
+ if(snapshot.photo){
+   const placeholder=form.elements.namedItem('photo');
+   if(placeholder&&placeholder!==snapshot.photo)placeholder.replaceWith(snapshot.photo);
+ }
+ if(snapshot.focus){
+   const field=form.elements.namedItem(snapshot.focus.name);
+   if(field&&typeof field.focus==='function'){
+     field.focus({preventScroll:true});
+     if(snapshot.focus.start!==null&&typeof field.setSelectionRange==='function'){
+       try{field.setSelectionRange(snapshot.focus.start,snapshot.focus.end);}catch{}
+     }
+   }
+ }
+ window.scrollTo(snapshot.scrollX,snapshot.scrollY);
+}
 function submitPage(editId=null){
  const guest=!state.user;
  const recipe=editId?state.mySubmissions.find(r=>r.id===editId&&r.author_id===state.user?.id):null;
  const notEditable=Boolean(editId)&&(!recipe||recipe.status!=='changes_requested');
  const val=(key)=>esc(recipe?.[key]??'');
  const option=(key,value)=>`<option ${recipe?.[key]===value?'selected':''}>${esc(value)}</option>`;
- return shell(`${pageHero('Eatable · '+tr('community'),editId?ct('editing'):ct('contribute'),editId?ct('editIntro'):ct('intro'))}<div class="container section-pad">${guest?`<div class="empty"><h3>${ct('signIn')}</h3>${link('account',at('signIn'),'btn btn-primary space-top')}</div>`:notEditable?`<div class="empty"><h3>${ct('notEditable')}</h3>${link('my-recipes',ct('my'),'btn btn-outline space-top')}</div>`:`<form id="community-form" ${editId?`data-edit-id="${esc(editId)}"`:''} class="v3-form">
+ return shell(`${pageHero('Eatable · '+tr('community'),editId?ct('editing'):ct('contribute'),editId?ct('editIntro'):ct('intro'))}<div class="container section-pad">${guest?`<div class="empty"><h3>${ct('signIn')}</h3>${link('account',at('signIn'),'btn btn-primary space-top')}</div>`:notEditable?`<div class="empty"><h3>${ct('notEditable')}</h3>${link('my-recipes',ct('my'),'btn btn-outline space-top')}</div>`:`<form id="community-form" data-draft-owner="${esc(state.user.id)}" ${editId?`data-edit-id="${esc(editId)}"`:''} class="v3-form">
  <label>${ct('title')}<input class="input" name="title_en" required minlength="3" maxlength="120" value="${val('title_en')}"/></label>
  <label>${ct('titleIt')}<input class="input" name="title_it" maxlength="120" value="${val('title_it')}"/></label>
  <label>${ct('description')}<textarea class="input" name="description_en" required minlength="10" maxlength="1200" rows="3">${val('description_en')}</textarea></label>
@@ -231,7 +285,9 @@ function submitPage(editId=null){
  ${recipe?.photo_path?`<div class="v4-current-photo"><strong>${ct('photoKeep')}</strong>${photoMarkup(recipe)}<label class="v4-inline"><input type="checkbox" name="remove_photo"/> ${ct('removePhoto')}</label></div>`:''}
  <label>${ct('photo')}<input class="input" name="photo" type="file" accept="image/jpeg,image/png,image/webp"/></label>
  <p class="muted small">${ct('photoHelp')}</p>
- <button type="submit" class="btn btn-primary" ${state.communityBusy?'disabled':''}>${editId?ct('resubmit'):ct('send')}</button>
+ <div class="v3-actions"><button type="submit" class="btn btn-primary" ${state.communityBusy?'disabled':''}>${editId?ct('resubmit'):ct('send')}</button><button type="button" class="btn btn-outline" data-action="community-save-draft">${language()==='it'?'Salva bozza':'Save draft'}</button><button type="button" class="btn btn-light" data-action="community-discard-draft">${language()==='it'?'Cancella bozza locale':'Discard local draft'}</button></div>
+ <p class="muted small" data-community-draft-status role="status">${language()==='it'?'Salvataggio automatico attivo in questo browser.':'Automatic draft saving is on for this browser.'}</p>
+ <p class="muted small">${language()==='it'?'Le fotografie non vengono salvate nelle bozze locali: dopo aver ricaricato la pagina, seleziona nuovamente la foto.':'Photos are not saved in local drafts. After refreshing the page, choose your photo again.'}</p>
  </form><div class="v3-entry" style="margin-top:20px"><h3>${language()==='it'?'Manca un ingrediente dal catalogo?':'Ingredient missing from our catalog?'}</h3><p class="muted small">${language()==='it'?'Puoi comunque scriverlo liberamente nella ricetta. Segnalacelo qui per aggiungerlo alla ricerca.':'You can still type it in your recipe above. Suggest it here so we can add it to ingredient search.'}</p><form id="eatable-suggest-ingredient" class="v3-form"><label>${language()==='it'?'Nome ingrediente (inglese)':'Ingredient name (English)'}<input class="input" name="name_en" required maxlength="100" minlength="2" placeholder="e.g. Black lime"></label><label>${language()==='it'?'Nota facoltativa':'Optional details'}<input class="input" name="note" maxlength="300" placeholder="e.g. dried Persian lime"></label><button class="btn btn-outline" type="submit">${language()==='it'?'Suggerisci ingrediente':'Suggest ingredient'}</button></form></div>`}</div>`,'community')
 }
 function mySubmissions(){return shell(`${pageHero('Eatable',ct('my'),ct('intro'))}<div class="container section-pad">${!state.user?link('account',at('signIn'),'btn btn-primary'):state.mySubmissions.length?`<div class="v3-list">${state.mySubmissions.map(r=>`<article class="v3-entry"><div class="inline-row"><h3>${submittedTitle(r)}</h3><span class="pill">${esc(prettyStatus(r.status))}</span></div><p>${submittedDescription(r)}</p><p class="muted small">${esc(r.origin)} · ${new Date(r.created_at).toLocaleDateString(language())}</p>${r.photo_path?`<div class="v4-preview">${photoMarkup(r)}<p class="muted small">${ct('photoPending')}</p></div>`:''}${r.moderation_note?`<p><strong>${ct('note')}:</strong> ${esc(r.moderation_note)}</p>`:''}${r.status==='changes_requested'?link('edit/'+r.id,ct('revise'),'btn btn-primary'):''}</article>`).join('')}</div>`:`<div class="empty"><h3>${ct('noMine')}</h3>${link('submit',ct('contribute'),'btn btn-primary space-top')}</div>`}</div>`,'community')}
@@ -577,11 +633,11 @@ async function refreshReviewsForActive(){
  }
 }
 function active(){const pieces=location.pathname.split('/').filter(Boolean),route=pieces[0]==='it'||pieces[0]==='en'?pieces.slice(1):pieces;return route;}
-function render(){const route=active();let html;let selected='';if(!route.length){html=home();selected='home'}else if(route[0]==='cook'){html=cook();selected='cook'}else if(route[0]==='recipes'&&route[1]){const r=getAnyRecipe(route[1]);html=r?detail(r):explore();selected='explore'}else if(route[0]==='recipes'){const params=new URLSearchParams(location.search);if(params.has('cuisine'))state.exploreCuisine=params.get('cuisine');html=explore();selected='explore'}else if(route[0]==='lebanese'){html=lebanese();selected='lebanese'}else if(route[0]==='community'&&route[1]){const r=getAnyRecipe(communityKey(route[1]));html=r?detail(r):shell(pageHero('Eatable',state.communityLoaded?'404':ct('loading'),state.communityLoaded?'Recipe unavailable':'Loading approved recipes…'),'community');selected='community'}else if(route[0]==='community'){html=community();selected='community'}else if(route[0]==='submit'){html=submitPage();selected='community'}else if(route[0]==='edit'&&route[1]){html=submitPage(route[1]);selected='community'}else if(route[0]==='my-recipes'){html=mySubmissions();selected='community'}else if(route[0]==='admin-index'&&route[1]){html=adminIndexEditor(route[1]);selected='community'}else if(route[0]==='admin-index'){html=adminIndexPage();selected='community'}else if(route[0]==='admin-quality'&&route[1]){html=adminQualityReview(route[1]);selected='community'}else if(route[0]==='admin-quality'){html=adminQualityPage();selected='community'}else if(route[0]==='admin-import'){html=adminImportPage();selected='community'}else if(route[0]==='admin-launch'){html=adminLaunchPage();selected='community'}else if(route[0]==='admin-coverage'){html=adminCoveragePage();selected='community'}else if(route[0]==='admin-hero'){html=adminHeroPage();selected='community'}else if(route[0]==='admin-workflow'){html=adminWorkflowPage();selected='community'}else if(route[0]==='admin-curated'&&route[1]){html=curatedAdminEditor(route[1]);selected='community'}else if(route[0]==='admin-curated'){html=curatedAdminPage();selected='community'}else if(route[0]==='admin'){html=adminPage();selected='community'}else if(route[0]==='for-you'){html=forYouPage();selected='kitchen'}else if(route[0]==='collections'){html=collectionsPage(route[1]||null);selected='kitchen'}else if(route[0]==='my-kitchen'){html=kitchen();selected='kitchen'}else if(route[0]==='shopping-list'){html=shoppingPage();selected='kitchen'}else if(route[0]==='account'&&route[1]==='deletion'){html=accountDeletionPage();selected='account'}else if(route[0]==='account'){html=accountPage();selected='account'}else if(route[0]==='report'){html=reportPage();selected='report'}else if(['about','contact','privacy','terms','cookies'].includes(route[0])){html=publicPage(route[0]);selected='information'}else{html=home();selected='home'}app.innerHTML=html;if(route[0]==='report')void prepareReportPage(language());const r=route[1]?(route[0]==='recipes'?getAnyRecipe(route[1]):route[0]==='community'?getAnyRecipe(communityKey(route[1])):null):null;if(r&&state.cookingStep!==null){app.insertAdjacentHTML('beforeend',cookingOverlay(r));document.body.style.overflow='hidden'}else{document.body.style.overflow=''}document.documentElement.lang=language();const infoRoute=['about','contact','privacy','terms','cookies'].includes(route[0])?route[0]:null;document.title=infoRoute?`${publicText(language(),infoRoute)} | Eatable`:`${r?`${r.name[language()]} | `:''}Eatable — ${tr('footer')}`;const description=document.querySelector('meta[name="description"]');if(description)description.content=infoRoute?publicMeta(language(),infoRoute):'Eatable helps you cook with what you have. Discover recipes from around the world, with a special home for Lebanese culinary traditions.';updateSeo({lang:language(),route,recipe:r,publicDescription:description?.content||''});}
+function render(){const pendingCommunityForm=snapshotCommunityForm();const route=active();let html;let selected='';if(!route.length){html=home();selected='home'}else if(route[0]==='cook'){html=cook();selected='cook'}else if(route[0]==='recipes'&&route[1]){const r=getAnyRecipe(route[1]);html=r?detail(r):explore();selected='explore'}else if(route[0]==='recipes'){const params=new URLSearchParams(location.search);if(params.has('cuisine'))state.exploreCuisine=params.get('cuisine');html=explore();selected='explore'}else if(route[0]==='lebanese'){html=lebanese();selected='lebanese'}else if(route[0]==='community'&&route[1]){const r=getAnyRecipe(communityKey(route[1]));html=r?detail(r):shell(pageHero('Eatable',state.communityLoaded?'404':ct('loading'),state.communityLoaded?'Recipe unavailable':'Loading approved recipes…'),'community');selected='community'}else if(route[0]==='community'){html=community();selected='community'}else if(route[0]==='submit'){html=submitPage();selected='community'}else if(route[0]==='edit'&&route[1]){html=submitPage(route[1]);selected='community'}else if(route[0]==='my-recipes'){html=mySubmissions();selected='community'}else if(route[0]==='admin-index'&&route[1]){html=adminIndexEditor(route[1]);selected='community'}else if(route[0]==='admin-index'){html=adminIndexPage();selected='community'}else if(route[0]==='admin-quality'&&route[1]){html=adminQualityReview(route[1]);selected='community'}else if(route[0]==='admin-quality'){html=adminQualityPage();selected='community'}else if(route[0]==='admin-import'){html=adminImportPage();selected='community'}else if(route[0]==='admin-launch'){html=adminLaunchPage();selected='community'}else if(route[0]==='admin-coverage'){html=adminCoveragePage();selected='community'}else if(route[0]==='admin-hero'){html=adminHeroPage();selected='community'}else if(route[0]==='admin-workflow'){html=adminWorkflowPage();selected='community'}else if(route[0]==='admin-curated'&&route[1]){html=curatedAdminEditor(route[1]);selected='community'}else if(route[0]==='admin-curated'){html=curatedAdminPage();selected='community'}else if(route[0]==='admin'){html=adminPage();selected='community'}else if(route[0]==='for-you'){html=forYouPage();selected='kitchen'}else if(route[0]==='collections'){html=collectionsPage(route[1]||null);selected='kitchen'}else if(route[0]==='my-kitchen'){html=kitchen();selected='kitchen'}else if(route[0]==='shopping-list'){html=shoppingPage();selected='kitchen'}else if(route[0]==='account'&&route[1]==='deletion'){html=accountDeletionPage();selected='account'}else if(route[0]==='account'){html=accountPage();selected='account'}else if(route[0]==='report'){html=reportPage();selected='report'}else if(['about','contact','privacy','terms','cookies'].includes(route[0])){html=publicPage(route[0]);selected='information'}else{html=home();selected='home'}app.innerHTML=html;restoreCommunityForm(pendingCommunityForm);if(route[0]==='report')void prepareReportPage(language());const r=route[1]?(route[0]==='recipes'?getAnyRecipe(route[1]):route[0]==='community'?getAnyRecipe(communityKey(route[1])):null):null;if(r&&state.cookingStep!==null){app.insertAdjacentHTML('beforeend',cookingOverlay(r));document.body.style.overflow='hidden'}else{document.body.style.overflow=''}document.documentElement.lang=language();const infoRoute=['about','contact','privacy','terms','cookies'].includes(route[0])?route[0]:null;document.title=infoRoute?`${publicText(language(),infoRoute)} | Eatable`:`${r?`${r.name[language()]} | `:''}Eatable — ${tr('footer')}`;const description=document.querySelector('meta[name="description"]');if(description)description.content=infoRoute?publicMeta(language(),infoRoute):'Eatable helps you cook with what you have. Discover recipes from around the world, with a special home for Lebanese culinary traditions.';updateSeo({lang:language(),route,recipe:r,publicDescription:description?.content||''});}
 function navigate(url){if(new URL(url,location.href).pathname.endsWith('/report')&&!location.pathname.endsWith('/report')){try{sessionStorage.setItem('eatable:report-source',location.pathname);}catch{}}if(state.curatedImagePreviewUrl){URL.revokeObjectURL(state.curatedImagePreviewUrl);state.curatedImagePreviewUrl=null;}const u=new URL(url,location.href);if(u.origin!==location.origin){location.href=u.href;return}history.pushState(null,'',u.pathname+u.search+u.hash);state.cookingStep=null;state.cookingIngredientsOpen=false;state.checked.clear();state.servings=4;state.menuOpen=false;render();window.scrollTo(0,0);if(active()[0]==='account'&&active()[1]==='deletion'&&state.user)void refreshDeletionRequest();void refreshReviewsForActive()}
 function toast(message){document.querySelector('.toast')?.remove();const el=document.createElement('div');el.className='toast';el.textContent=message;el.setAttribute('role','status');document.body.append(el);setTimeout(()=>el.remove(),3300)}
 function suggest(input){const q=input.value,context=input.dataset.ingredientInput,target=document.getElementById(`suggestions-${context}`);if(!target)return;const matches=ingredientMatches(q).filter(i=>!state.selected.includes(i.id));if(!q.trim()){target.classList.add('hidden');target.innerHTML='';return}target.innerHTML=matches.length?matches.map(i=>`<button type="button" role="option" data-action="add-ingredient" data-id="${i.id}">${label(i.name)} <span class="muted small">+</span></button>`).join(''):`<div style="padding:12px" class="muted small">${tr('noSearch')}</div>`;target.classList.remove('hidden')}
-document.addEventListener('input',event=>{const input=event.target;if(input.matches('[data-ingredient-input]'))suggest(input)});
+document.addEventListener('input',event=>{const input=event.target;if(input.closest('#community-form'))saveVisibleCommunityDraft(input.closest('#community-form'));if(input.matches('[data-ingredient-input]'))suggest(input)});
 document.addEventListener('keydown',event=>{
  if(state.cookingStep!==null){
    const overlay=document.querySelector('.v12-cook');
@@ -596,6 +652,7 @@ document.addEventListener('keydown',event=>{
  }
  if(event.key==='Escape'){const target=event.target.closest('.field-wrap');target?.querySelector('.suggestions')?.classList.add('hidden');if(state.cookingStep!==null){state.cookingStep=null;render()}}if(event.key==='Enter'&&event.target.matches('[data-ingredient-input]')){event.preventDefault();const entry=resolveIngredientInput(event.target.value,state.selected);if(entry.additions.length){state.selected.push(...entry.additions);save();render();document.getElementById(event.target.id)?.focus()}if(entry.unknown.length)toast(`${tr('errorIngredient')}: ${entry.unknown.join(', ')}`)}});
 document.addEventListener('change',async event=>{
+ if(event.target.closest('#community-form'))saveVisibleCommunityDraft(event.target.closest('#community-form'));
  if(event.target.id==='eatable-hero-select'){
    state.heroDraftId=event.target.value;
    render();return;
@@ -905,6 +962,7 @@ document.addEventListener('submit',async event=>{
  }
  if(event.target.id==='community-form'){
    event.preventDefault();if(state.communityBusy||!state.user)return;
+   saveVisibleCommunityDraft(event.target,false);
    const fd=new FormData(event.target);
    const splitLines=k=>String(fd.get(k)||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
    const ingredients=splitLines('ingredients'),steps=splitLines('steps');
@@ -938,7 +996,12 @@ document.addEventListener('submit',async event=>{
        if(error)throw error;
        committed=true;
      }
-     await refreshPrivate();toast(ct('success'));navigate(path('my-recipes'));
+     // Server confirmed the recipe; clear local copy only now. A later refresh failure
+     // must not turn a successful submission into a misleading failure/retry.
+     removeCommunityDraft(draftBrowserStorage(),communityDraftKeyForForm(event.target));
+     skipCommunityDraftCapture=true;
+     try{await refreshPrivate();}catch(refreshError){console.warn('Submission saved, refresh unavailable:',refreshError);}
+     toast(ct('success'));navigate(path('my-recipes'));
      // Removing old photos is best-effort; the prior file is private even if cleanup fails.
      if(editId&&original.photo_path&&original.photo_path!==payload.photo_path){void removePrivatePhoto(original.photo_path).catch(()=>{});}
    }catch(e){if(newPhotoPath&&!committed){void removePrivatePhoto(newPhotoPath).catch(()=>{});}toast(e.message||ct('failed'));}
@@ -983,6 +1046,21 @@ document.addEventListener('submit',async event=>{
  }
  if(event.target.id==='explore-form'){event.preventDefault();state.exploreQuery=document.getElementById('explore-query').value;state.exploreCuisine=document.getElementById('explore-cuisine').value;history.replaceState(null,'',path('recipes'));render()}});
 document.addEventListener('click',event=>{const action=event.target.closest('[data-action]');if(action){const name=action.dataset.action;const id=action.dataset.id;
+ if(name==='community-save-draft'){
+   const form=document.getElementById('community-form');
+   if(form){const result=saveVisibleCommunityDraft(form);toast(language()==='it'?(result?.persistent&&result.saved?'Bozza salvata in questo browser.':result?.saved?'Salvataggio browser non disponibile: la bozza rimarrà solo finché questa pagina è aperta.':'Scrivi qualcosa per salvare una bozza.'):(result?.persistent&&result.saved?'Draft saved on this device.':result?.saved?'Browser storage unavailable: draft may be lost on reload.':'Enter recipe details to save a draft.'));}
+   return;
+ }
+ if(name==='community-discard-draft'){
+   const form=document.getElementById('community-form');if(!form)return;
+   if(!window.confirm(language()==='it'?'Cancellare le modifiche locali non inviate?':'Discard unsent local recipe changes?'))return;
+   removeCommunityDraft(draftBrowserStorage(),communityDraftKeyForForm(form));
+   skipCommunityDraftCapture=true;
+   render();
+   toast(language()==='it'?'Bozza locale cancellata.':'Local draft discarded.');
+   return;
+ }
+
  if(['v15-collection-add','v15-collection-remove','v15-collection-delete'].includes(name)){
    if(!state.user||state.collectionsBusy)return;
    const collectionId=name==='v15-collection-add'?document.getElementById('v15-detail-collection')?.value:name==='v15-collection-remove'?action.dataset.collectionId:id;
@@ -1206,6 +1284,7 @@ document.addEventListener('click',event=>{const action=event.target.closest('[da
  const route=active(),r=route[0]==='community'?getAnyRecipe(communityKey(route[1])):getAnyRecipe(route[1]);
  if(r)changeCookingStep(r,(state.cookingStep||0)+1);break;
  }case 'share':if(navigator.clipboard?.writeText)navigator.clipboard.writeText(location.href).then(()=>toast(tr('copied'))).catch(()=>toast(location.href));else toast(location.href);break}return}const anchor=event.target.closest('a[data-link]');if(anchor&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){event.preventDefault();if(active()[0]==='admin-workflow'&&/\/admin-workflow/.test(new URL(anchor.href).pathname)&&new URL(anchor.href).pathname!==location.pathname)state.workflowPage=0;if(active()[0]==='admin-workflow'&&/\/admin-curated\//.test(new URL(anchor.href).pathname))state.workflowReturn=true;else if(!/\/admin-curated\//.test(new URL(anchor.href).pathname))state.workflowReturn=false;navigate(anchor.href)}});
+window.addEventListener('beforeunload',()=>{saveVisibleCommunityDraft(document.getElementById('community-form'),false)});
 window.addEventListener('popstate',()=>{state.cookingStep=null;state.menuOpen=false;render()});
 // Direct visits to the root are redirected to a language-specific homepage.
 if(!/^\/(en|it)(\/|$)/.test(location.pathname))history.replaceState(null,'','/en'+(location.pathname==='/'?'':location.pathname)+location.search);

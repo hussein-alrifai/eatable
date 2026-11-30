@@ -1,48 +1,46 @@
-# Eatable v34 — Recipe details, time split, shopping list, kcal/serving
+# Eatable v35 — Prevent lost community recipe submissions
 
-Built on the v31 beta-feedback app code and v28.1 curated-editor code, preserving v29 homepage-photo support, v30.x ingredient search/pagination, and the v31 admin workflow. **This is a targeted source update; it is not a complete deployable website.**
+## Cause confirmed from v34 source
 
-## Changes
+`render()` rebuilds the entire app via `app.innerHTML = html`. It is called during user/session initialization, background refreshes, language changes, and other UI updates. The community submission form did not have draft persistence, so partially entered text disappeared during a rerender. Browser navigation/reloading could also lose unsent recipes. This patch fixes the client-side loss mechanism; it does not claim that every possible live-site failure is resolved.
 
-1. **Recipe detail:** two separate fields: preparation time and cooking time. Recipes that have not yet been reviewed show `—` for each and retain the recorded old total below. No arbitrary time split is fabricated. Works with curated and community recipe detail pages.
-2. **Shopping list:** checked recipe ingredients are treated as already available for the current recipe, together with the account's saved pantry. Only still-missing ingredients are sent to Supabase. This does not change the saved pantry or checkmarks on other recipes.
-3. **Notice:** removes the generic `recipeNote` notice box from the recipe-detail page only. Dish-specific instructions and legal/privacy pages are untouched.
-4. **kcal / serving:** appears in recipe details and is editable by admins for curated recipes; community submissions also accept it. Existing values stay **blank**, never guessed. The value refers to the recipe's standard single serving, independent of the adjustable servings control.
-5. **Admin time review:** the v31 workflow time editor now accepts separate prep/cook minutes and saves their sum to the legacy `prep_minutes` column so existing filters and sorting keep working.
+## What v35 changes
 
-## Installation in order
+- **Autosave every edit** to a draft stored per signed-in account AND per form (`new` or the recipe ID being revised). It saves all recipe text/number/select/checkbox fields, including multiline ingredients and instructions.
+- **Preserve drafts across internal app rerenders, route navigation, and browser refreshes** in the same browser, provided browser storage is enabled. Restore on returning to Share a recipe and after login.
+- **Keep the selected photo through same-form internal rerenders** by moving the actual file-input DOM node. Browsers do not permit auto-restoring the selected file across a full reload or browser restart. The UI clearly warns users to choose the photo again.
+- **Save draft and Discard local draft buttons** with clear confirmation for discarding. Saved text is account-scoped on the device, not synced to other devices.
+- **Do not discard the text if validation, network, photo upload, or Supabase submission fails.** Draft is removed only after the backend confirms a successful insert or revision. A subsequent refresh of My Submissions can fail without making the confirmed submission appear unsuccessful.
+- **Protect writing focus** during rerenders, preserving field focus, selection, and scroll position where possible.
+- Language support: English and Italian messages.
 
-**Back up your current deployed GitHub files and Supabase database first.**
+## Installation (no SQL)
 
-1. Supabase > SQL Editor: execute `sql/16_recipe_detail_metadata.sql` **once**. It adds three nullable fields to the curated, private-submission, and public-community tables and updates the existing publication trigger to copy the three public fields, preserving photo syncing. No existing recipe values are changed.
-2. GitHub: upload/replace the following existing files from `src/`: 
-   - `src/app.js`
-   - `src/curated-editor.js`
-   - `src/discovery.js`
-   Add the new file `src/recipe-details.js`.
-   - `src/kitchen.js` is included for local tests/reference. If your existing `kitchen.js` has customized logic, **do not overwrite it**. The new helper imports its existing `shoppingLinesForRecipe` export.
-   - **Do not replace** `src/recipes.js`, `src/catalog-cloud.js`, styles, Supabase configuration, or other files. Those retain the more recent Eatable features.
-3. Deploy with Vercel, hard refresh (Ctrl+Shift+R).
-4. In Admin > Curated Recipe Editor, open any recipe. Enter Preparation and Cooking minutes, and enter kcal/serving **only if reliably calculated or checked**. Save/Publish.
-5. Optionally run the read-only SQL `sql/17_recipe_detail_check.sql` to see outstanding recipes needing review.
+1. Back up your currently deployed `src/app.js`.
+2. Add **new** file `src/community-drafts.js` from this package to your GitHub repo. Do not put it in the root; it must be in `src/` next to `app.js`.
+3. If your deployed `src/app.js` matches the v34 version, replace it with this package's `src/app.js`. If you have edited it since v34, merge changes using `patches/app.js.patch` instead of overwriting later work.
+4. Commit, deploy in Vercel, and hard-refresh your website.
+5. No Supabase migration, new tables, environment variables, or RLS changes are necessary.
 
-If your current repo has local changes to these three files after v31/v28.1, **merge the corresponding `patches/*.patch` rather than replacing them wholesale**. The patches are diff guides against the versions in the named earlier Eatable release packages.
+## Beta testing script
 
-## Verification
+1. Sign in as a normal user, go to **Share a recipe**, and enter a title, description, several ingredients, and several steps. Leave other required fields blank. Refresh the browser. Confirm typed values return automatically.
+2. Edit the ingredients field, switch the site language EN→IT→EN, and confirm the values (and cursor position when possible) remain.
+3. Select a photo, then trigger a same-page rerender (e.g. language switch). Verify the file selection remains. Refresh: the written fields return, but the photo must be selected again.
+4. Disable network access and try submitting a completed recipe. Confirm submission fails WITHOUT clearing any fields; reconnect and resubmit.
+5. Confirm clicking **Save draft** shows a successful message. Navigate away and come back; fields remain. Click **Discard local draft**, confirm, and ensure the form returns to its initial values.
+6. Successfully submit. Return to Share a recipe and confirm the old draft does not reappear.
+7. On the same browser, sign into a different Eatable account; confirm the first user's draft isn't shown.
+8. Check `My submissions` for the newly submitted recipe. Confirm there is only one entry.
 
-- Test a recipe with chicken, rice, onion, garlic. Tick chicken and onion, but leave rice and garlic unchecked; click "Add missing ingredients to shopping list". Only rice and garlic should be inserted, unless one is already in your Pantry (in which case exclude it too).
-- Repeat with all ingredients ticked; no new shopping items should be added.
-- Edit a curated recipe to Preparation=15, Cooking=40, kcal/serving=450. On the public detail it should show 15 min, 40 min, 450 kcal/serving. Legacy total filters should use 55 minutes.
-- An old recipe with legacy total 75 min and no new fields should show preparation `—`, cooking `—`, previously recorded total 75 min, and kcal `—`.
-- Edit a community submission: preparation/cooking and kcal should be present. After approval, confirm that the published recipe displays them.
-- Confirm the generic notice box is absent from the public detail page.
+## Limitations and security notes
 
-## Important limitations
-
-- kcal/serving is an **editorial input**, not an automatic nutrition calculator. Missing/incorrect macro calculations cannot be repaired by showing a fake number. Use a trusted nutrition data source for ingredient weights and yield before publishing kcal.
-- The previous `prep_minutes` field continues to mean **total recorded time** for search filters and existing imported recipes. Values are recalculated for edited split-time recipes.
-- If you have a custom recipe table/trigger schema, compare `sql/16_recipe_detail_metadata.sql` with your current database migration before executing it.
+- Draft content is stored on the current browser/device, NOT on Supabase. It won't automatically appear on another device. Clearing site data, private browsing mode, storage limits or disabled browser storage can delete it. In this case in-session recovery is attempted, and the UI warns persistence is unavailable.
+- Draft text remains on this browser until submitted or discarded. Avoid typing sensitive information on shared devices. Browser storage is not encrypted by Eatable, though storage is origin-scoped.
+- Browsers prohibit persistence of File inputs; photos need to be reselected after a full reload or switching devices.
+- A draft which was lost **before this update** cannot be reconstructed by this patch.
+- This is a targeted patch built on v34 files, **not an entire deployable website**. Use it with your existing Eatable repository, preserving its other files and features.
 
 ## Tests
 
-From this folder, with Node.js 20+: `npm test`. The helper tests exercise the shopping-list selection and time/nutrition validation. Syntax-check the JavaScript with `node --check src/app.js`, etc.
+Run `npm test` from the extracted package. Local tests cover account isolation, multiline field round-trip, stored draft clearing, storage-disabled fallback, file exclusion, and integration guardrails. JavaScript syntax is checked with `node --check src/app.js` and `node --check src/community-drafts.js`.
