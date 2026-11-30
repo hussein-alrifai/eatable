@@ -38,6 +38,7 @@ export function communityFromDb(r,index){
     ingredients:indexed?ids.map(id=>({id,qty:null,unit:''})):[],
     steps:(Array.isArray(r.steps)?r.steps:[]).map(s=>({en:String(s),it:String(s)})),
     emoji:'🍲',theme:'cream', public_photo_path:r.public_photo_path,
+    author_credit_name:typeof r.author_credit_name==='string'?r.author_credit_name:null,
     searchable:indexed,
     indexed
   };

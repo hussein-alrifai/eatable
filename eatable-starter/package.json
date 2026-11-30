@@ -1,1 +1,1 @@
-{"type":"module","scripts":{"test":"node --test tests/*.test.mjs"}}
+{"name":"eatable-v40-community-author-credit-patch","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs"}}
