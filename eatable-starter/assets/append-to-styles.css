@@ -1,0 +1,16 @@
+/* Eatable v36 — homepage account invitation. Append to assets/styles.css */
+.v36-join{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:22px;max-width:615px;padding:19px 21px;background:rgba(255,255,255,.88);border:1px solid #dfe6d9;border-radius:20px;box-shadow:0 12px 34px rgba(40,89,67,.08)}
+.v36-join-copy{flex:1 1 270px;min-width:0}
+.v36-join-eyebrow{font-size:.68rem;letter-spacing:.13em;text-transform:uppercase;font-weight:800;color:var(--wine)}
+.v36-join h2{font-size:clamp(1.2rem,2.2vw,1.58rem);line-height:1.2;margin:5px 0 7px;color:var(--pine-dark)}
+.v36-join .v36-join-copy p{font-size:.84rem;line-height:1.55;color:#5e6d64;margin:0}
+.v36-join-actions{display:flex;flex-direction:column;align-items:center;gap:9px;flex:0 0 auto}
+.v36-join-primary{font-size:.88rem;text-align:center;white-space:normal}
+.v36-join-existing{font-size:.76rem;color:#657369;text-align:center}
+.v36-join-existing a{color:var(--pine);font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.v36-nav-join{padding:9px 14px;border:1px solid var(--pine);border-radius:11px;background:var(--pine);color:#fff;font-size:.81rem;font-weight:750;white-space:nowrap}
+.v36-nav-join:hover{background:var(--pine-dark)}
+.v36-nav-join:focus-visible,.v36-join a:focus-visible{outline:3px solid #7eaf8d;outline-offset:3px}
+@media (max-width:1050px){.v36-join{flex-direction:column;align-items:stretch}.v36-join-copy{flex-basis:auto}.v36-join-actions{align-items:flex-start}.v36-join-primary{width:100%}.v36-join-existing{text-align:left}}
+@media (max-width:850px){.v36-nav-join{display:none}}
+@media (max-width:610px){.v36-join{padding:17px 16px;margin-top:18px;border-radius:16px}.v36-join h2{font-size:1.27rem}.v36-join .v36-join-copy p{font-size:.86rem}.v36-join-actions{width:100%}}

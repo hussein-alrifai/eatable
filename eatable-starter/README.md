@@ -1,46 +1,37 @@
-# Eatable v35 — Prevent lost community recipe submissions
+# Eatable v36 — Homepage sign-up invitation
 
-## Cause confirmed from v34 source
+## Purpose
 
-`render()` rebuilds the entire app via `app.innerHTML = html`. It is called during user/session initialization, background refreshes, language changes, and other UI updates. The community submission form did not have draft persistence, so partially entered text disappeared during a rerender. Browser navigation/reloading could also lose unsent recipes. This patch fixes the client-side loss mechanism; it does not claim that every possible live-site failure is resolved.
+Make creating an account visible from the homepage without restricting guest recipe browsing. This patch builds on **v35 `src/app.js`** (which already includes community form autosave) and **does not modify** recipes, drafts, ingredients, Supabase policies, or account creation APIs.
 
-## What v35 changes
+## Features
 
-- **Autosave every edit** to a draft stored per signed-in account AND per form (`new` or the recipe ID being revised). It saves all recipe text/number/select/checkbox fields, including multiline ingredients and instructions.
-- **Preserve drafts across internal app rerenders, route navigation, and browser refreshes** in the same browser, provided browser storage is enabled. Restore on returning to Share a recipe and after login.
-- **Keep the selected photo through same-form internal rerenders** by moving the actual file-input DOM node. Browsers do not permit auto-restoring the selected file across a full reload or browser restart. The UI clearly warns users to choose the photo again.
-- **Save draft and Discard local draft buttons** with clear confirmation for discarding. Saved text is account-scoped on the device, not synced to other devices.
-- **Do not discard the text if validation, network, photo upload, or Supabase submission fails.** Draft is removed only after the backend confirms a successful insert or revision. A subsequent refresh of My Submissions can fail without making the confirmed submission appear unsuccessful.
-- **Protect writing focus** during rerenders, preserving field focus, selection, and scroll position where possible.
-- Language support: English and Italian messages.
+- A prominent, mobile-responsive **Create a free account / Sign in** invitation beneath the homepage ingredient search; copy in English and Italian.
+- A **Join free / Registrati gratis** header link for guests on desktop and a **Create account** entry in the mobile menu.
+- Calls to action lead to the existing Supabase account form, not a second account system.
+- Sign-up links open `/en/account?mode=signup` or `/it/account?mode=signup` **directly in sign-up mode**, including on new visits and refreshes. Sign-in links open the sign-in form.
+- The invitation and header sign-up option disappear for authenticated users. Existing account navigation remains.
+- No misleading count of members, email address capture on the homepage, fake testimonials, or compulsory registration to explore recipes.
 
-## Installation (no SQL)
+## Install in GitHub
 
-1. Back up your currently deployed `src/app.js`.
-2. Add **new** file `src/community-drafts.js` from this package to your GitHub repo. Do not put it in the root; it must be in `src/` next to `app.js`.
-3. If your deployed `src/app.js` matches the v34 version, replace it with this package's `src/app.js`. If you have edited it since v34, merge changes using `patches/app.js.patch` instead of overwriting later work.
-4. Commit, deploy in Vercel, and hard-refresh your website.
-5. No Supabase migration, new tables, environment variables, or RLS changes are necessary.
+1. Back up `src/app.js` and `assets/styles.css` from your **currently deployed** site.
+2. If your live `src/app.js` is v35, replace it with **`src/app.js`** from this package. If you've edited your app since v35, apply **`patches/app.js.patch`** instead so the v35 draft safety fix and newer features survive.
+3. Open your *existing* `assets/styles.css`. **Append** the contents of `assets/append-to-styles.css` to its end. **Do not overwrite** your current stylesheet with an older one.
+4. Commit both changes; deploy through Vercel. No Supabase migration or environmental variable changes required.
+5. Hard-refresh and test both `/en` and `/it` on desktop and phone.
 
-## Beta testing script
+## Smoke tests
 
-1. Sign in as a normal user, go to **Share a recipe**, and enter a title, description, several ingredients, and several steps. Leave other required fields blank. Refresh the browser. Confirm typed values return automatically.
-2. Edit the ingredients field, switch the site language EN→IT→EN, and confirm the values (and cursor position when possible) remain.
-3. Select a photo, then trigger a same-page rerender (e.g. language switch). Verify the file selection remains. Refresh: the written fields return, but the photo must be selected again.
-4. Disable network access and try submitting a completed recipe. Confirm submission fails WITHOUT clearing any fields; reconnect and resubmit.
-5. Confirm clicking **Save draft** shows a successful message. Navigate away and come back; fields remain. Click **Discard local draft**, confirm, and ensure the form returns to its initial values.
-6. Successfully submit. Return to Share a recipe and confirm the old draft does not reappear.
-7. On the same browser, sign into a different Eatable account; confirm the first user's draft isn't shown.
-8. Check `My submissions` for the newly submitted recipe. Confirm there is only one entry.
+1. Signed out: homepage shows a membership invitation under ingredient search; header on desktop offers **Join free**. Browse recipes without an account to confirm guest access remains unchanged.
+2. Click **Create a free account**. URL should be `/en/account?mode=signup`, and the account form should show **Display name, Email, Password**.
+3. Navigate back; click **Sign in**. `/en/account` should show **Email, Password** without the Display name field.
+4. Refresh both account URLs and confirm the selected account mode survives. Switch between sign-up/sign-in inside the account page and verify the URL updates accordingly.
+5. Use Italian `/it`; confirm labels are translated and links stay under `/it`.
+6. Log in; the homepage invite and header Join free button should disappear. Log out; they return.
+7. On mobile, verify the CTA fits within the viewport, and the menu provides **Crea un account / Create a free account**.
+8. Confirm the v35 community submission autosave is unaffected by filling in a recipe, refreshing, and reopening it.
 
-## Limitations and security notes
+## Notes
 
-- Draft content is stored on the current browser/device, NOT on Supabase. It won't automatically appear on another device. Clearing site data, private browsing mode, storage limits or disabled browser storage can delete it. In this case in-session recovery is attempted, and the UI warns persistence is unavailable.
-- Draft text remains on this browser until submitted or discarded. Avoid typing sensitive information on shared devices. Browser storage is not encrypted by Eatable, though storage is origin-scoped.
-- Browsers prohibit persistence of File inputs; photos need to be reselected after a full reload or switching devices.
-- A draft which was lost **before this update** cannot be reconstructed by this patch.
-- This is a targeted patch built on v34 files, **not an entire deployable website**. Use it with your existing Eatable repository, preserving its other files and features.
-
-## Tests
-
-Run `npm test` from the extracted package. Local tests cover account isolation, multiline field round-trip, stored draft clearing, storage-disabled fallback, file exclusion, and integration guardrails. JavaScript syntax is checked with `node --check src/app.js` and `node --check src/community-drafts.js`.
+There is no inline login form on the homepage: both CTA links go to the existing secure authentication flow. This keeps Supabase password processing and account validations in one place. The update has been tested statically and locally, not deployed to your live Eatable site.
