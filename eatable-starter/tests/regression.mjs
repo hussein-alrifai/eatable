@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const src = fs.readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+assert.match(src, /account\?mode=signup/);
+assert.match(src, /isCloudConfigured\?`\$\{link\('account'/);
+assert.match(src, /const authMode=authRouteMode\(u.href\)/);
+assert.match(src, /saveVisibleCommunityDraft\(input.closest\('#community-form'\)\)/);
+assert.match(src, /const heritagePhoto=state.catalog.find/);
+assert.match(src, /<div class="feature-art">\$\{heritageArt\}<\/div>/);
+assert.match(src, /function home\(\)/);
+assert.match(src, /\$\{featured.map\(r=>card\(r\)\).join\(''\)\}/);
+assert.doesNotMatch(src, /\$\{homeJoin\(\)\}/);
+assert.doesNotMatch(src, /v37-home|v37-member-band|v37-recipe-placeholder/);
+assert.match(src, /<span style="display:block;position:relative;z-index:2/);
+assert.match(src, /function submitPage\(/);
+console.log('Eatable v38: 12 source-level regression checks passed.');
