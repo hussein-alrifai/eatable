@@ -1,0 +1,62 @@
+/* Eatable v37 — Quiet editorial homepage, append AFTER v36 styles. */
+/* Header: fewer choices, purposeful labels and simple focus treatment. */
+.v37-header .nav-wrap{gap:20px}
+.v37-header .nav-links{gap:clamp(12px,1.5vw,25px)}
+.v37-header .nav-actions{gap:15px;flex-shrink:0}
+.v37-header .lang-switch{border:0;background:transparent;padding:9px 5px;color:var(--ink);font-weight:600;letter-spacing:.04em}
+.v37-nav-signin,.v37-nav-utility{font-size:.84rem;font-weight:650;color:var(--pine-dark);white-space:nowrap}
+.v37-nav-create,.v37-member-primary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:var(--pine);color:white;border:1px solid var(--pine);border-radius:8px;font-size:.86rem;font-weight:700;line-height:1.2;padding:12px 17px;white-space:nowrap;transition:background .15s ease}
+.v37-nav-create:hover,.v37-member-primary:hover{background:var(--pine-dark)}
+.v37-header a:focus-visible,.v37-member-band a:focus-visible,.v37-home a:focus-visible,.v37-header button:focus-visible{outline:2px solid var(--pine);outline-offset:3px}
+.v37-menu-lines{display:grid;gap:4px;width:18px}.v37-menu-lines i{height:2px;background:currentColor;border-radius:1px;display:block}
+.v37-mobile-panel{max-height:min(80vh,680px);overflow-y:auto}
+.v37-mobile-divider{height:1px;background:var(--line);margin:7px 0}
+/* Homepage hero: uncluttered focal point; search remains the primary action. */
+.v37-home .hero-inner{min-height:500px;gap:clamp(24px,4vw,55px);padding-top:54px;padding-bottom:56px}
+.v37-home .hero-copy{max-width:660px}
+.v37-home .v19-greeting{margin-top:0;font-size:.93rem!important;font-weight:600;color:var(--pine)!important}
+.v37-home .hero-copy h1{font-size:clamp(2.65rem,4.55vw,4.4rem);line-height:1.09;max-width:640px;margin:12px 0 16px;letter-spacing:-.03em}
+.v37-home .hero-copy>p:not(.v19-greeting){font-size:1rem;line-height:1.65;max-width:510px;margin:0}
+.v37-home .hero-search{margin-top:25px;border:1px solid #e6e1d7;border-radius:13px;box-shadow:0 10px 24px rgba(34,59,43,.07);max-width:600px}
+.v37-home .hero-search .search-controls{gap:10px}
+.v37-home .hero-search .search-field{padding-left:12px}
+.v37-home .hero-tip{margin-top:14px;gap:8px;font-size:.77rem}
+.v37-home .hero-tip button{padding:7px 11px;background:transparent;border:1px solid #d5dacd;border-radius:8px;color:var(--pine-dark);font-weight:600}
+.v37-home .hero-tip button:hover{background:#e8eee6}
+.v37-home .v19-hero-art{height:385px;border-radius:14px;box-shadow:none}
+/* One quiet membership strip, positioned AFTER the hero. No floating card inside search. */
+.v37-member-band{background:#fff;border-top:1px solid #ece9e1;border-bottom:1px solid #ece9e1}
+.v37-member-inner{display:flex;align-items:center;justify-content:space-between;gap:30px;padding:24px 0}
+.v37-member-copy{min-width:0}
+.v37-member-copy h2{font-family:Georgia,serif;font-size:clamp(1.25rem,1.75vw,1.65rem);font-weight:600;line-height:1.2;letter-spacing:-.02em;color:var(--ink);margin:0 0 6px}
+.v37-member-copy p{font-size:.91rem;line-height:1.45;color:#67736b;margin:0}
+.v37-member-actions{display:flex;align-items:center;gap:20px;flex-shrink:0}
+.v37-member-signin{color:var(--pine);font-size:.88rem;font-weight:650;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+/* Cookery: remove fake food plate and emoji illustration, retain Lebanese character. */
+.v37-home .section{padding:67px 0}
+.v37-home .section-heading{margin-bottom:24px}
+.v37-home .section-heading h2{font-size:clamp(1.95rem,2.7vw,2.75rem);margin:0}
+.v37-home .text-link{font-size:.86rem}
+.v37-home .recipe-card{border-radius:12px;box-shadow:none}
+.v37-home .recipe-card:hover{transform:translateY(-2px);box-shadow:0 12px 25px rgba(30,48,31,.06)}
+.v37-home .recipe-card .card-top span:last-child{font-size:.68rem;color:var(--pine);font-weight:650}
+.v37-recipe-placeholder{height:185px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:20px;background:linear-gradient(145deg,#e7e4d7,#d1dfd0);color:#244d3b;overflow:hidden}
+.v37-recipe-placeholder-brand{font-family:Georgia,serif;font-size:.9rem;letter-spacing:.01em}
+.v37-recipe-placeholder strong{font:600 clamp(1.05rem,2vw,1.55rem)/1.18 Georgia,serif;max-width:235px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.v37-heritage-art{min-height:350px;display:grid;place-items:center;background:linear-gradient(145deg,#e8e2d2,#f2edde);border:1px solid #dfd6c6;border-radius:14px;padding:30px;overflow:hidden}
+.v37-heritage-frame{width:min(100%,360px);aspect-ratio:1;border:1px solid #839783;outline:1px solid #839783;outline-offset:-10px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;text-align:center;padding:35px;color:#294a37;background:#f8f3e7}
+.v37-heritage-frame span{letter-spacing:.22em;font-size:.66rem;font-weight:700}
+.v37-heritage-frame strong{font-family:Georgia,serif;font-size:clamp(1.65rem,3vw,2.6rem);font-weight:500;line-height:1.4}
+.v37-heritage-frame small{font-size:.68rem;letter-spacing:.09em;text-transform:uppercase}
+.v37-cuisine-tile{min-height:90px;display:grid;place-items:center;padding:20px 12px;border-radius:10px;text-align:center}
+.v37-cuisine-tile strong{font-size:1rem;font-weight:600}
+.v37-home .community-panel{border-radius:14px;padding:38px 42px}
+.v37-home .community-panel:after{content:none}
+@media (max-width:1200px){.v37-header .nav-links{gap:12px}.v37-header .nav-actions{gap:10px}.v37-nav-utility{display:none}}
+@media (max-width:980px){.v37-header .nav-links{display:none}.v37-header .mobile-menu-button{display:grid}.v37-header .mobile-panel{display:block}}
+@media (max-width:880px){.v37-home .hero-inner{grid-template-columns:1fr;padding-top:38px;padding-bottom:38px}.v37-home .v19-hero-art{height:300px;max-width:720px;width:100%}.v37-member-inner{gap:18px}.v37-member-actions{gap:15px}}
+@media (max-width:680px){.v37-member-inner{align-items:flex-start;flex-direction:column;gap:16px;padding:21px 0}.v37-member-actions{width:100%;justify-content:space-between}.v37-member-copy h2{font-size:1.45rem}.v37-home .section{padding:48px 0}.v37-home .community-panel{padding:26px 23px}.v37-home .v19-hero-art{height:260px}.v37-home .hero-copy h1{font-size:clamp(2.4rem,8vw,3rem)}.v37-home .hero-search .search-controls{flex-wrap:wrap}.v37-home .hero-search .btn{width:100%}.v37-home .hero-inner{gap:25px}.v37-home .v37-heritage-art{min-height:290px}.v37-home .v37-heritage-frame{max-width:270px}}
+@media (max-width:610px){.v37-header .v37-nav-signin,.v37-header .v37-nav-utility{display:none}.v37-header .v37-nav-create{font-size:.78rem;padding:10px 11px}.v37-header .nav-actions{gap:7px}.v37-header .lang-switch{padding:5px}.v37-home .hero-inner{padding-top:26px}.v37-home .v19-greeting{margin-top:4px!important}.v37-home .hero-copy>p:not(.v19-greeting){font-size:.94rem}.v37-home .hero-tip{gap:6px}.v37-home .hero-tip button{padding:6px 9px}}
+@media(max-width:370px){.v37-header .v37-nav-create{display:none}.v37-member-actions{gap:10px}.v37-member-primary{padding:11px 13px}}
+@media(max-width:610px){.v37-mobile-tabs{padding:8px 0 max(8px,env(safe-area-inset-bottom))}.v37-mobile-tabs .mobile-tab{justify-content:center;min-height:33px;font-size:.78rem;font-weight:600;letter-spacing:0;border-bottom:2px solid transparent}.v37-mobile-tabs .mobile-tab.active{border-bottom-color:var(--pine);font-weight:750}}
+@media(prefers-reduced-motion:reduce){.v37-nav-create,.v37-member-primary{transition:none}}
