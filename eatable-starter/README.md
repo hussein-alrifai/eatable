@@ -1,51 +1,31 @@
-# Eatable v38 — Homepage repair (rollback of v37)
+# Eatable v39 — Discreet homepage account invitation
 
-This update is intentionally conservative. It restores the homepage composition and recipe cards from the pre-v36 version while retaining:
+This update is based directly on **v38 (homepage repair)**.
 
-- The v35 community recipe draft autosave and recovery.
-- The v34 recipe detail page improvements.
-- Ingredient search and sorting from v30.6.
-- The v29 admin-selected homepage photograph.
-- The account sign-up/sign-in flow, including `/en/account?mode=signup` and `/it/account?mode=signup`.
+## What changes
 
-## Why the screenshots look broken
+- Adds ONE slim, bordered sign-up section between the homepage hero and featured recipes.
+- Presents the reason to register plainly: favorites, collections, and sharing recipes.
+- Offers **Create a free account** (direct sign-up) and **Sign in** (existing login).
+- Supports English and Italian.
+- Hides this section after a member signs in.
+- Uses new `eatable-member-*` classes and includes the required scoped CSS directly in the rendered section. **No CSS file changes are necessary**, even if older v36/v37 CSS remains appended.
+- Leaves the hero, recipe cards, Lebanese Table, community area, ingredient search, and community draft saving as in v38.
 
-The v37 homepage introduced entirely new HTML classes (`v37-member-band`, `v37-recipe-placeholder`, `v37-heritage-art`, `v37-nav-create`). Those classes needed CSS that was separate from the JavaScript. In the screenshots their layout styles are not taking effect, causing text to run together and image placeholders to collapse.
+## Installation
 
-## Installation (no CSS file replacement needed)
+1. In GitHub, back up `src/app.js` (or create a branch).
+2. If the deployed code is **exactly v38**, replace **only** `src/app.js` with `src/app.js` in this ZIP.
+3. If you have other edits, apply `patches/v38-to-v39.patch` manually, resolving conflicts carefully. Don't overwrite a newer customized version.
+4. Commit, deploy to a Vercel Preview deployment first, and inspect on desktop and phone.
+5. Open `/en/` and `/it/` while signed out. Test both actions. Then sign in and confirm that the section disappears.
 
-1. In GitHub, make a backup of the current `src/app.js` file or use your Git history.
-2. Replace **only** `src/app.js` with the file in this pack. Use the patch instead if you have edited the file since v37.
-3. Commit and deploy via Vercel.
-4. Open your website in a fresh private window or hard-refresh (`Ctrl+Shift+R`).
+No Supabase migration, new CSS upload, or registration backend changes.
 
-You **do not** need to change `assets/styles.css`. The old v36/v37 appended CSS is scoped to classes that are no longer rendered, so it won't affect this repaired page. It can be removed later as housekeeping, not as a prerequisite.
+## Why this differs from v36 and v37
 
-## Design changes
+The new section is not placed inside the already busy search hero. It is intentionally compact and styled in the same source file, so a missing CSS upload cannot produce unstyled, run-together links. No icons, emoji, or decorative badges are used in this new section.
 
-- Return to the earlier, stable hero layout and greeting.
-- Use **one** visible registration CTA in the desktop header; Sign In remains beside it. Both use established Eatable CSS classes, so no extra stylesheet is necessary.
-- Remove the full-width sign-up strip that disrupted the page hierarchy.
-- Restore original recipe-card structure. Recipes without photos use a legible two-line text fallback (no food emoji).
-- Restore the Lebanese feature layout. It uses an actual Lebanese recipe photograph when available; otherwise it uses the original patterned panel with separated Arabic and English text.
-- Restore cuisine cards and section spacing as they were before v37.
+## Important
 
-## Verification
-
-Guest account:
-- Header shows **Sign in** and **Create account** on desktop.
-- Create account opens the sign-up form (rather than the sign-in tab).
-- On mobile, both account actions are in the menu.
-
-Homepage:
-- Hero search still works.
-- Recipe cards with and without photos render without overlapping labels.
-- The Lebanese feature contains a photograph or readable fallback, not an empty tan block.
-- The separate sign-up strip no longer appears.
-
-Signed-in account:
-- Registration CTAs are absent.
-- My Kitchen and Account remain available, as does Admin for an administrator.
-- Recipe drafts continue to autosave while editing.
-
-No Supabase SQL changes. The ZIP is a source patch, not a complete deployable Vercel site. Test in a preview deployment before promoting to production.
+This is tested against the v38 JavaScript, not a live Vercel deployment. If the currently deployed files differ materially from v38, integrate the patch rather than replacing the entire source.

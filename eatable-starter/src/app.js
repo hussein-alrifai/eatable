@@ -53,12 +53,12 @@ const kt=key=>kitchenCopy[language()]?.[key]||kitchenCopy.en[key]||key;
 const ckt=key=>cookText(language(),key);
 const mt=key=>matchCopy[language()]?.[key]||matchCopy.en[key]||key;
 const at=key=>accountText[language()]?.[key]||accountText.en[key]||key;
-// Guest-only account invitation: users can explore recipes before signing up.
-const homeJoinCopy={
- en:{title:'Your own space at the Eatable table',description:'Save recipes you love, organize your favorites and share dishes from your kitchen.',create:'Create a free account',signin:'Sign in',existing:'Already a member?',join:'Join free'},
- it:{title:'Il tuo posto a tavola con Eatable',description:'Salva le ricette che ami, organizza i tuoi preferiti e condividi i piatti della tua cucina.',create:'Crea un account gratuito',signin:'Accedi',existing:'Hai già un account?',join:'Registrati gratis'}
+// Quiet, guest-only invitation on the homepage. No registration form is duplicated.
+const homeMemberCopy={
+ en:{title:'Your recipes, all in one place.',description:'Save favorites, organize collections, and share recipes of your own.',create:'Create a free account',signin:'Sign in',existing:'Already have an account?'},
+ it:{title:'Le tue ricette, tutte insieme.',description:'Salva le ricette che ami, organizza le tue raccolte e condividi le tue.',create:'Crea un account gratuito',signin:'Accedi',existing:'Hai già un account?'}
 };
-const hj=key=>homeJoinCopy[language()]?.[key]||homeJoinCopy.en[key]||key;
+const hj=key=>homeMemberCopy[language()]?.[key]||homeMemberCopy.en[key]||key;
 const authRouteMode=(url)=>{const u=new URL(url,location.href);if(!/\/account\/?$/.test(u.pathname))return null;const m=u.searchParams.get('mode');return m==='signup'||m==='reset'?m:'signin';};
 
 const discoveryCopy={
@@ -127,10 +127,22 @@ function addInput(context){const id=`input-${context}`;return `<div class="field
 function heroInput(){return `<div class="hero-search" id="hero-input">${chips()}<div class="search-controls"><div class="search-field"><span class="search-icon">⌕</span><div style="flex:1;min-width:0">${addInput('hero')}</div></div><button class="btn btn-primary" data-action="find">${tr('findRecipes')} <span aria-hidden="true">→</span></button></div></div>`}
 function homeJoin(){
  if(state.user||!isCloudConfigured)return '';
- return `<aside class="v36-join" aria-labelledby="v36-join-title">
- <div class="v36-join-copy"><div class="v36-join-eyebrow" aria-hidden="true">✦ Eatable</div><h2 id="v36-join-title">${esc(hj('title'))}</h2><p>${esc(hj('description'))}</p></div>
- <div class="v36-join-actions"><a class="btn btn-primary v36-join-primary" href="${path('account')}?mode=signup" data-link>${esc(hj('create'))} <span aria-hidden="true">→</span></a><span class="v36-join-existing">${esc(hj('existing'))} <a href="${path('account')}" data-link>${esc(hj('signin'))}</a></span></div>
- </aside>`;
+ // A scoped stylesheet lives beside this small section to avoid deployment
+ // mistakes caused by forgetting an additional CSS patch. It affects no other page.
+ return `<style id="eatable-member-section-css">
+ .eatable-member-section{padding:30px 0 0;background:#fff}
+ .eatable-member-panel{display:flex;align-items:center;justify-content:space-between;gap:26px;padding:27px 34px;border:1px solid #e4e9e1;border-radius:17px;background:#f8faf7;box-shadow:none}
+ .eatable-member-content{min-width:0;max-width:620px}
+ .eatable-member-title{margin:0 0 7px;font:700 clamp(1.35rem,2vw,1.8rem)/1.2 Georgia,'Times New Roman',serif;color:#26382d;letter-spacing:-.02em}
+ .eatable-member-desc{margin:0;color:#58675d;font-size:.95rem;line-height:1.55}
+ .eatable-member-actions{display:flex;align-items:center;gap:10px 19px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+ .eatable-member-actions .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:11px 20px;font-size:.92rem;white-space:nowrap;text-decoration:none}
+ .eatable-member-return{margin:0;color:#5d6c61;font-size:.85rem;line-height:1.5;text-align:center}
+ .eatable-member-return a{font-weight:700;color:#255a43;text-decoration:underline;text-underline-offset:3px}
+ .eatable-member-section a:focus-visible{outline:3px solid #719a82;outline-offset:3px}
+ @media(max-width:850px){.eatable-member-panel{align-items:flex-start;flex-direction:column;gap:17px;padding:23px 25px}.eatable-member-actions{justify-content:flex-start}.eatable-member-return{text-align:left}}
+ @media(max-width:600px){.eatable-member-section{padding-top:18px}.eatable-member-panel{border-radius:14px;padding:21px 19px;gap:16px}.eatable-member-title{font-size:1.42rem}.eatable-member-desc{font-size:.9rem}.eatable-member-actions{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:12px}.eatable-member-actions .btn{width:100%}.eatable-member-return{text-align:center}}
+ </style><section class="eatable-member-section" aria-labelledby="eatable-member-title"><div class="container"><div class="eatable-member-panel"><div class="eatable-member-content"><h2 id="eatable-member-title" class="eatable-member-title">${esc(hj('title'))}</h2><p class="eatable-member-desc">${esc(hj('description'))}</p></div><div class="eatable-member-actions"><a class="btn btn-primary" href="${path('account')}?mode=signup" data-link>${esc(hj('create'))}</a><p class="eatable-member-return">${esc(hj('existing'))} <a href="${path('account')}" data-link>${esc(hj('signin'))}</a></p></div></div></div></section>`;
 }
 
 function card(r,info=null){
@@ -159,8 +171,8 @@ function home(){
  const greeting=esc(greetingFor(language(),state.user));
  const heroTitle=language()==='it'?'Cosa hai voglia di cucinare oggi?':'What do you have in mind to cook today?';
  const heroMedia=heroPhoto?`<img src="${esc(getPublicPhotoUrl(heroPhoto.public_photo_path))}" alt="" class="v19-hero-image" fetchpriority="high" decoding="async" width="900" height="700" data-eatable-fallback="hero" data-fallback-caption="${language()==='it'?'Sapori dal mondo, radici libanesi':'World flavors, Lebanese roots'}"/>`:`<div class="v19-hero-pattern"><div class="v19-emblem" aria-hidden="true">e</div><div class="v19-pattern-caption">Eatable <span>·</span> ${language()==='it'?'Sapori dal mondo, radici libanesi':'World flavors, Lebanese roots'}</div></div>`;
- return shell(`<section class="hero v19-hero"><div class="container hero-inner"><div class="hero-copy"><div class="eyebrow">${tr('heroEyebrow')}</div><p class="v19-greeting" role="status">${greeting}</p><h1>${heroTitle}</h1><p>${tr('heroDescription')}</p>${heroInput()}<div class="hero-tip"><span>${tr('popular')}:</span>${['chicken','rice','tomato','potato'].map(id=>`<button data-action="add-ingredient" data-id="${id}">${label(ingredientById[id].name)} +</button>`).join('')}</div></div><div class="hero-art v19-hero-art" aria-hidden="true">${heroMedia}</div></div></section>
- ${featured.length?`<section class="section"><div class="container"><div class="section-heading"><div><div class="eyebrow">${tr('why')}</div><h2>${tr('featured')}</h2><p>${tr('featuredText')}</p></div>${link('recipes',`${tr('allRecipes')} →`,'text-link')}</div><div class="grid-recipes">${featured.map(r=>card(r)).join('')}</div></div></section>`:''}
+ return shell(`<section class="hero v19-hero"><div class="container hero-inner"><div class="hero-copy"><div class="eyebrow">${tr('heroEyebrow')}</div><p class="v19-greeting" role="status">${greeting}</p><h1>${heroTitle}</h1><p>${tr('heroDescription')}</p>${heroInput()}<div class="hero-tip"><span>${tr('popular')}:</span>${['chicken','rice','tomato','potato'].map(id=>`<button data-action="add-ingredient" data-id="${id}">${label(ingredientById[id].name)} +</button>`).join('')}</div></div><div class="hero-art v19-hero-art" aria-hidden="true">${heroMedia}</div></div></section>${homeJoin()}
+  ${featured.length?`<section class="section"><div class="container"><div class="section-heading"><div><div class="eyebrow">${tr('why')}</div><h2>${tr('featured')}</h2><p>${tr('featuredText')}</p></div>${link('recipes',`${tr('allRecipes')} →`,'text-link')}</div><div class="grid-recipes">${featured.map(r=>card(r)).join('')}</div></div></section>`:''}
  <section class="section alt"><div class="container feature-block"><div class="feature-art">${heritageArt}</div><div class="feature-copy"><div class="eyebrow">${tr('lebaneseEyebrow')}</div><h2>${tr('lebaneseTitle')}</h2><p>${tr('lebaneseText')}</p>${link('lebanese',`${tr('exploreLebanese')} →`,'btn btn-primary')}</div></div></section>
  <section class="section"><div class="container"><div class="section-heading"><div><div class="eyebrow">${language()==='it'?'Sapori senza confini':'Flavors without borders'}</div><h2>${tr('world')}</h2><p>${tr('worldText')}</p></div></div><div class="cuisines-grid">${cuisines.filter(c=>['Lebanese','Italian','Japanese','Indian','Mexican'].includes(c.id)).map(c=>`<a class="cuisine-tile" href="${path('recipes')}?cuisine=${encodeURIComponent(c.id)}" data-link><span class="flag">${c.flag}</span><strong>${label(c.name)}</strong></a>`).join('')}</div></div></section>
  <section class="section alt"><div class="container"><div class="community-panel"><div><div class="eyebrow" style="color:#e8c9a0">${language()==='it'?'DALLE CUCINE DI CASA, PER TUTTI':'FROM HOME COOKS, FOR EVERYONE'}</div><h2>${tr('communityTitle')}</h2><p>${tr('communityText')}</p></div>${link('community',`${tr('community')} →`,'btn')}</div></div></section>`,'home');

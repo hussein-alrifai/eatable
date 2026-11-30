@@ -1,0 +1,30 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const source=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
+const start=source.indexOf('function homeJoin(){');
+const end=source.indexOf('\nfunction card(',start);
+const fn=source.slice(start,end);
+const copy=source.slice(source.indexOf('const homeMemberCopy='),source.indexOf('\nconst authRouteMode='));
+function render(lang,user,cloud=true){
+  const sandbox={state:{user},isCloudConfigured:cloud,language:()=>lang,path:route=>`/${lang}/${route}`,esc:v=>String(v).replaceAll('&','&amp;')};
+  vm.runInNewContext(copy+'\n'+fn+'\nthis.output=homeJoin();',sandbox);
+  return sandbox.output;
+}
+const en=render('en',null),it=render('it',null);
+assert.match(en,/Your recipes, all in one place/);
+assert.match(it,/Le tue ricette, tutte insieme/);
+assert.match(en,/href="\/en\/account\?mode=signup" data-link/);
+assert.match(it,/href="\/it\/account\?mode=signup" data-link/);
+assert.match(en,/href="\/en\/account" data-link/);
+assert.equal(render('en',{id:'demo'}),'');
+assert.equal(render('en',null,false),'');
+assert.match(source,/\$\{homeJoin\(\)\}\n\s*\$\{featured\.length/);
+assert.equal((source.match(/\$\{homeJoin\(\)\}/g)||[]).length,1);
+assert.ok(!/✦|✨|🌟/.test(en),'new section should have no decorative symbols');
+assert.match(en,/<style id="eatable-member-section-css">/);
+assert.match(en,/@media\(max-width:600px\)/);
+assert.match(source,/saveCommunityDraft/);
+assert.match(source,/heroRecipeId/);
+assert.match(source,/matchRecipes/);
+console.log('PASS: signup display, Italian, navigation links, signed-in state, CSS, mobile layout, and v38 regressions');
